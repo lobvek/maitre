@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sala · Maitre</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/assets/icon-192.png">
@@ -98,9 +98,88 @@
     .col .list { overflow: visible; padding-right: 0; }
     .col + .col { margin-top: 18px; }
   }
+
+  /* --- Urgencia: el color dice cuánto lleva esperando la mesa ------------
+     Verde: va bien. Ámbar: empieza a tardar. Rojo: alguien está mirando hacia
+     la barra. Se tiene que leer desde dos metros, que es a lo que se mira una
+     tablet en un servicio: por eso es una franja gruesa y no un número. */
+  .ticket { position: relative; border-left-width: 6px; }
+  .ticket.u-ok   { border-left-color: var(--g-500); }
+  .ticket.u-warn { border-left-color: #D9962B; }
+  .ticket.u-bad  { border-left-color: var(--bad); box-shadow: 0 0 0 2px var(--bad-soft), var(--sh-2); }
+  .ticket.u-bad header { background: var(--bad-soft); }
+  .ticket.u-warn header { background: #FDF3E1; }
+  .ticket.u-bad::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+    box-shadow: 0 0 0 3px var(--bad); opacity: 0; animation: urge 1.6s var(--ease) infinite; }
+  @keyframes urge { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
+  .espera { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--r-pill);
+    font: 700 12.5px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .espera.u-ok   { background: var(--g-100); color: var(--g-700); }
+  .espera.u-warn { background: #F8E2B8; color: #7A4E0E; }
+  .espera.u-bad  { background: var(--bad); color: #fff; }
+  .espera .i { width: 13px; height: 13px; }
+  .ticket .codigo { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+  .ticket footer .secundarias { display: flex; gap: 4px; align-items: center; }
+  .ticket footer { flex-wrap: wrap; }
+  .call.u-warn { box-shadow: 0 0 0 2px #F0C779, var(--sh-1); }
+  .call.u-bad { box-shadow: 0 0 0 2px var(--bad), var(--sh-1); }
+  .leyenda { display: flex; gap: 14px; align-items: center; font-size: 12px; color: var(--ink-3); }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* Columnas sin nada: en el móvil no ocupan pantalla. */
+  .vacio-col { font-size: 13px; color: var(--ink-3); padding: 6px 2px; }
+  .todo-al-dia { grid-column: 1 / -1; text-align: center; padding: 56px 20px; color: var(--ink-3); }
+  .todo-al-dia .i { width: 40px; height: 40px; color: var(--g-400); margin-bottom: 10px; }
+  .todo-al-dia strong { display: block; font-family: var(--display); font-size: 1.3rem; color: var(--ink); margin-bottom: 4px; }
+
+  /* Menú «Más» de la barra inferior */
+  .mas-lista { display: grid; gap: 8px; }
+  .mas-lista .btn { justify-content: flex-start; min-height: 52px; font-size: 15px; border-radius: 14px; }
+
+  @media (max-width: 760px) {
+    body { overflow: auto; height: auto; display: block; }
+    .bar { position: sticky; top: 0; z-index: 30; flex-wrap: nowrap; gap: 10px;
+      padding: calc(10px + var(--safe-t)) 14px 10px; }
+    .bar .brand img, .bar .tabs, .bar #push, .bar #sound, .bar #new-order, .bar #agotados,
+    .bar a[href="/panel"], .bar #ayuda { display: none; }
+    .bar .venue { border: 0; padding: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+    .bar .brand { min-width: 0; }
+    .bar #station { padding: 7px 30px 7px 12px !important; font-size: 13px !important; min-height: 38px; }
+    #gate:empty { display: none; }
+    #gate { display: none; }
+    #calls { position: sticky; top: var(--bar-h, 58px); z-index: 25; }
+    #calls:not(:empty) { padding: 10px 14px; }
+    .call { padding: 6px 6px 6px 14px; font-size: 14.5px; }
+    .call .btn { min-height: 40px; }
+    main { padding: 12px 12px 20px; overflow: visible; }
+    .col h2 { padding: 10px 2px 8px; margin: 0; font-size: 12px; }
+    .col.vacia { display: none; }
+    .col + .col { margin-top: 10px; }
+    .col .list { gap: 12px; }
+    .ticket { border-radius: 14px; }
+    .ticket header { padding: 12px 14px; }
+    .ticket .mesa { font-size: 21px; }
+    .ticket ul { padding: 12px 14px; font-size: 16px; gap: 10px; }
+    .ticket li b { min-width: 26px; }
+    /* Pie de la comanda: las acciones pequeñas arriba, y la que importa ocupa
+       todo el ancho, con altura de pulgar. */
+    .ticket footer { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px 14px 14px; }
+    .ticket footer > strong { font-size: 18px; align-self: center; }
+    .ticket footer .grow { display: none; }
+    .ticket footer .secundarias { display: flex; gap: 6px; justify-content: flex-end; }
+    .ticket footer .secundarias .btn { min-width: 44px; }
+    .ticket footer .btn.primary { grid-column: 1 / -1; min-height: 52px; font-size: 16.5px; border-radius: 14px; }
+    .leyenda { display: none; }
+
+    .mesas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .mesa-card { padding: 12px 6px; border-radius: 14px; }
+    .mesa-card .n { font-size: 26px; }
+    .mesa-card .tag { font-size: 11px; padding: 2px 7px; }
+    #mesas h3 { font-size: 1.05rem; margin: 14px 2px 8px !important; }
+  }
 </style>
 </head>
-<body>
+<body class="con-tabbar">
 <div class="bar">
   <div class="brand"><img src="/assets/logotipo.png" alt="Maitre"><span class="venue" id="venue">Sala</span></div>
   <span class="live"><span class="dot" id="dot"></span><span id="livetxt">en directo</span></span>
@@ -115,7 +194,7 @@
   </select>
   <span class="grow"></span>
   <span id="gate"></span>
-  <button class="btn sm" id="agotados" title="Marcar productos agotados">86</button>
+  <button class="btn sm" id="agotados" title="Marcar productos agotados">Agotados</button>
   <button class="btn sm" id="push" title="Recibir avisos en este móvil aunque esté bloqueado"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-vibrate"/></svg> Avisos</button>
   <button class="btn sm" id="sound" title="Aviso sonoro"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-bell"/></svg></button>
   <button class="btn sm" id="new-order">+ Pedido</button>
@@ -127,6 +206,13 @@
   <div id="tickets" class="cols"></div>
   <div id="mesas" class="hidden"></div>
 </main>
+<nav class="tabbar" id="tabbar" aria-label="Sala">
+  <button data-go="tickets" class="on"><span class="badge" id="b-pedidos"></span><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-tickets"/></svg><span>Pedidos</span></button>
+  <button data-go="mesas"><span class="badge" id="b-mesas"></span><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-table"/></svg><span>Mesas</span></button>
+  <button class="main" id="tb-nuevo"><span class="pastilla"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-plus"/></svg></span><span>Pedido</span></button>
+  <button id="tb-agotados"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-ban"/></svg><span>Agotados</span></button>
+  <button id="tb-mas"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-more"/></svg><span>Más</span></button>
+</nav>
 <div id="printarea"></div>
 <script type="module" src="/js/sala.js"></script>
 </body>

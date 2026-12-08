@@ -35,21 +35,48 @@ export async function render(root) {
   if (sel === null || !cats.some((c) => c.id === sel)) sel = cats[0]?.id ?? null;
 
   root.innerHTML = `
-    <div class="spread" style="margin-bottom:18px">
+    <div class="carta-cab">
       <div class="muted">${items.length} productos en ${cats.length} categorías</div>
-      <div class="row">
-        ${can('manager') ? `<button class="btn sm" id="import">Importar CSV</button>
-        <a class="btn sm" href="/api/menu/export.csv">Exportar</a>
-        <button class="btn sm" id="new-cat">+ Categoría</button>
-        <button class="btn sm primary" id="new-item">+ Producto</button>` : ''}
-      </div>
+      ${can('manager') ? `<div class="carta-acciones">
+        <button class="btn sm primary" id="new-item">${icon('plus')} Producto</button>
+        <button class="btn sm" id="new-cat">${icon('plus')} Categoría</button>
+        <button class="btn sm" id="import">${icon('upload')} Importar</button>
+        <a class="btn sm" href="/api/menu/export.csv">${icon('download')} Exportar</a>
+      </div>` : ''}
     </div>
     <div id="idiomas"></div>
-    <div style="display:grid;grid-template-columns:230px 1fr;gap:20px" id="grid">
+    <div class="carta-grid" id="grid">
       <div id="cats" style="min-width:0"></div>
       <div id="items" style="min-width:0"></div>
-    </div>`;
-  if (innerWidth < 760) $('#grid').style.gridTemplateColumns = '1fr';
+    </div>
+    <style>
+      .carta-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+      .carta-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+      .carta-grid { display: grid; grid-template-columns: 230px 1fr; gap: 20px; }
+      .cat-chips { display: none; }
+      .prod-nombre { display: flex; align-items: center; gap: 12px; }
+      .prod-nombre img, .prod-nombre .sin-foto { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; }
+      .prod-nombre .sin-foto { background: var(--g-50); display: grid; place-items: center; color: var(--ink-3); }
+      td.acc { white-space: nowrap; } td.acc .btn + .btn { margin-left: 6px; }
+      .alg { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3);
+        border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin: 0 3px 0 0; }
+      @media (max-width: 760px) {
+        .carta-cab { display: grid; gap: 10px; }
+        .carta-acciones { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+        .carta-acciones::-webkit-scrollbar { display: none; }
+        .carta-acciones .btn { flex: none; }
+        .carta-grid { grid-template-columns: 1fr; gap: 12px; }
+        .cat-lista { display: none; }
+        .cat-chips { display: flex; margin: 0 -14px; padding: 2px 14px; }
+        .cat-chips button { flex: none; padding: 9px 15px; border-radius: var(--r-pill); border: 1px solid var(--line);
+          background: var(--surface); font: 600 14px var(--sans); color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+        .cat-chips button.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+        .cat-chips button small { opacity: .7; font-weight: 500; margin-left: 4px; }
+        table.resp tr.prod { grid-template-columns: 1fr auto; }
+        table.resp tr.prod td.acc { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }
+        table.resp tr.prod td.acc .btn { flex: 1; }
+      }
+    </style>`;
   paint();
   pintarIdiomas(root);
   if (can('manager')) {
@@ -60,7 +87,11 @@ export async function render(root) {
 }
 
 function paint() {
-  $('#cats').innerHTML = `<div class="card flat" style="padding:8px">
+  const cuenta = (c) => items.filter((i) => i.category_id === c.id).length;
+  $('#cats').innerHTML = `<div class="carril cat-chips">${cats.map((c) => `<button data-cat="${c.id}" class="${c.id === sel ? 'on' : ''}">
+      ${esc(nameIn(c.name))}<small>${cuenta(c)}</small></button>`).join('')}
+    ${can('manager') && sel ? `<button data-editcat="${sel}" aria-label="Editar categoría">${icon('settings')}</button>` : ''}</div>
+  <div class="card flat cat-lista" style="padding:8px">
     ${cats.map((c) => `<div class="row" style="padding:2px">
       <button class="btn ghost sm grow" style="justify-content:flex-start;${c.id === sel ? 'background:var(--brand-soft);color:var(--brand);font-weight:700' : ''}"
         data-cat="${c.id}">${esc(nameIn(c.name))}${c.station ? ` <span class="muted" style="font-weight:400;font-size:11px">· ${c.station}</span>` : ''}
@@ -71,19 +102,19 @@ function paint() {
 
   const list = items.filter((i) => i.category_id === sel);
   $('#items').innerHTML = list.length ? `<div class="card" style="padding:0">
-    <table><thead><tr><th></th><th>Producto</th><th class="num">Precio</th><th>Estado</th><th></th></tr></thead>
-    <tbody>${list.map((i, idx) => `<tr>
-      <td style="width:52px">${i.image_path ? `<img src="${esc(i.image_path)}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : ''}</td>
-      <td><strong>${esc(nameIn(i.name))}</strong>
+    <table class="resp"><thead><tr><th>Producto</th><th class="num">Precio</th><th>Estado</th><th></th></tr></thead>
+    <tbody>${list.map((i, idx) => `<tr class="prod">
+      <td><div class="prod-nombre">${i.image_path ? `<img src="${esc(i.image_path)}" alt="">` : `<span class="sin-foto">${icon('camera')}</span>`}
+        <div style="min-width:0"><strong>${esc(nameIn(i.name))}</strong>
         <div class="muted movil-no" style="font-size:12.5px">${esc(nameIn(i.description) || '')}</div>
-        <div style="margin-top:4px">${i.allergens.map((a) => { const f = catalog.allergens.find((x) => x.id === a); return f ? `<span class="alg">${esc(f.short)}</span>` : ''; }).join('')}
-        ${i.option_groups.length ? `<span class="tag" style="margin-left:6px">${i.option_groups.length} grupo(s) de opciones</span>` : ''}</div></td>
-      <td class="num">${money(i.price_cents, app.venue.currency)}</td>
-      <td><button class="btn sm ${i.available ? 'green' : 'danger'}" data-avail="${i.id}">${i.available ? 'Disponible' : 'Agotado'}</button></td>
-      <td class="right" style="white-space:nowrap">
-        ${can('manager') ? `<button class="btn ghost sm movil-no" data-move="${i.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-up"/></svg></button>
-        <button class="btn ghost sm movil-no" data-move="${i.id}" data-dir="1" ${idx === list.length - 1 ? 'disabled' : ''}><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-down"/></svg></button>
-        <button class="btn sm" data-edit="${i.id}">Editar</button>` : ''}</td>
+        <div style="margin-top:3px">${i.allergens.map((a) => { const f = catalog.allergens.find((x) => x.id === a); return f ? `<span class="alg">${esc(f.short)}</span>` : ''; }).join('')}
+        ${i.option_groups.length ? `<span class="tag" style="margin-left:4px">${i.option_groups.length} grupo(s) de opciones</span>` : ''}</div></div></div></td>
+      <td class="num"><strong>${money(i.price_cents, app.venue.currency)}</strong></td>
+      <td class="acc"><button class="btn sm ${i.available ? 'green' : 'danger'}" data-avail="${i.id}">${i.available ? 'Disponible' : 'Agotado'}</button>
+        ${can('manager') ? `<button class="btn sm" data-edit="${i.id}">${icon('edit')} Editar</button>` : ''}</td>
+      <td class="right movil-no" style="white-space:nowrap">
+        ${can('manager') ? `<button class="btn ghost sm" data-move="${i.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Subir">${icon('up')}</button>
+        <button class="btn ghost sm" data-move="${i.id}" data-dir="1" ${idx === list.length - 1 ? 'disabled' : ''} aria-label="Bajar">${icon('down')}</button>` : ''}</td>
     </tr>`).join('')}</tbody></table></div>`
     : `<div class="empty"><span class="ico"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-menu"/></svg></span>Esta categoría todavía no tiene productos.</div>`;
 

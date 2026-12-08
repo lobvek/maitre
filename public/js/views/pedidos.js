@@ -1,5 +1,5 @@
 // Historial de pedidos con filtros y exportación.
-import { api, money, esc, el, $, $$, fmtDate, toast, modal } from '/js/core.js';
+import { api, money, esc, el, $, $$, fmtDate, toast, modal, atajosPeriodo } from '/js/core.js';
 import { skeletonFilas, contarTodo } from '/js/motion.js';
 import { app, can, hasFeature } from '/js/app.js';
 
@@ -11,15 +11,16 @@ export async function render(root) {
   const monthAgo = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
 
   root.innerHTML = `
+    <div class="periodos" id="periodos"></div>
     <div class="card" style="margin-bottom:18px">
-      <div class="row wrap-row">
+      <div class="filtros">
         <div><label>Desde</label><input type="date" id="from" value="${monthAgo}"></div>
         <div><label>Hasta</label><input type="date" id="to" value="${today}"></div>
-        <div><label>Estado</label><select id="status">
+        <div class="ancho"><label>Estado</label><select id="status">
           <option value="">Todos</option>
           ${Object.entries(LABEL).map(([k, v]) => `<option value="${k}">${v[1]}</option>`).join('')}
         </select></div>
-        <div style="align-self:flex-end" class="row">
+        <div class="acciones">
           <button class="btn primary" id="apply">Filtrar</button>
           ${can('manager') && hasFeature('export') ? '<button class="btn" id="export">Exportar CSV</button>' : ''}
         </div>
@@ -41,14 +42,16 @@ export async function render(root) {
         <div class="kpi"><div class="k">Por QR</div><div class="v">${Math.round(orders.filter((o) => o.channel === 'qr').length / orders.length * 100)}%</div>
           <div class="d">el resto lo toma el personal</div></div>
       </div>
-      <div class="card" style="padding:0"><table>
-        <thead><tr><th>Código</th><th>Fecha</th><th>Mesa</th><th>Artículos</th><th>Canal</th><th>Estado</th><th class="num">Total</th></tr></thead>
+      <div class="card" style="padding:0"><table class="resp">
+        <thead><tr><th>Mesa</th><th>Código</th><th>Fecha</th><th>Artículos</th><th>Canal</th><th>Estado</th><th class="num">Total</th></tr></thead>
         <tbody>${orders.map((o) => `<tr data-o="${o.id}" style="cursor:pointer">
-          <td class="mono">${esc(o.code)}</td><td>${fmtDate(o.created_at)}</td>
-          <td>${esc(o.table_name)}</td><td>${o.item_count}</td>
-          <td><span class="tag">${o.channel === 'qr' ? 'QR' : 'Sala'}</span></td>
+          <td><strong>Mesa ${esc(o.table_name)}</strong></td>
+          <td class="mono muted movil-no">${esc(o.code)}</td>
+          <td class="muted" style="font-size:13px">${fmtDate(o.created_at)}</td>
+          <td class="movil-no">${o.item_count}</td>
+          <td class="movil-no"><span class="tag">${o.channel === 'qr' ? 'QR' : 'Sala'}</span></td>
           <td><span class="tag ${LABEL[o.status][0]}">${LABEL[o.status][1]}</span></td>
-          <td class="num">${money(o.total_cents, app.venue.currency)}</td></tr>`).join('')}
+          <td class="num"><strong>${money(o.total_cents, app.venue.currency)}</strong></td></tr>`).join('')}
         </tbody></table></div>`
       : '<div class="empty"><span class="ico">≡</span>No hay pedidos en ese periodo.</div>';
     contarTodo($('#list'));
@@ -56,6 +59,7 @@ export async function render(root) {
   };
 
   $('#apply').onclick = load;
+  atajosPeriodo($('#periodos'), load);
   if ($('#export')) $('#export').onclick = () => {
     location.href = `/api/orders/export.csv?from=${$('#from').value}&to=${$('#to').value}`;
   };

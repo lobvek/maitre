@@ -48,7 +48,7 @@ export function fmtDate(iso, opts = { day: '2-digit', month: 'short', hour: '2-d
 }
 
 /** Icono del juego propio de Maitre. Nunca un emoji en la interfaz. */
-export const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="/assets/icons.svg#i-${name}"/></svg>`;
+export const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-${name}"/></svg>`;
 
 /**
  * Pantalla de carga: la cafetera llenando la barra. Aparece con un retardo de
@@ -140,9 +140,13 @@ export function modal({ title, body, save = 'Guardar', cancel = 'Cancelar', onSa
     } }, save);
     const box = el('div', { class: 'modal', style: wide ? 'width:min(880px,100%)' : '' },
       el('header', {}, el('h3', { style: 'margin:0' }, title),
-        el('button', { class: 'btn ghost sm', onclick: () => close(null), 'aria-label': 'Cerrar' }, '<svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg>')),
+        // El icono va como HTML: pasado como texto, se pintaba la etiqueta <svg> en pantalla.
+        el('button', { class: 'btn ghost sm icon', onclick: () => close(null), 'aria-label': 'Cerrar', html: icon('x') })),
       el('div', { class: 'body' }, content),
-      el('footer', {}, el('button', { class: 'btn', onclick: () => close(null) }, cancel), saveBtn));
+      // Un botón con texto vacío es un botón que no dice nada: si no hay texto, no hay botón.
+      (cancel || save) ? el('footer', {},
+        cancel ? el('button', { class: 'btn', onclick: () => close(null) }, cancel) : null,
+        save ? saveBtn : null) : null);
     const bg = el('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg) close(null); } }, box);
     document.body.append(bg);
     document.addEventListener('keydown', onKey);
@@ -293,3 +297,30 @@ export const debounce = (fn, ms = 300) => {
 };
 
 export const FSE_TEXT = 'Actuación cofinanciada por el Fondo Social Europeo Plus (FSE+) y la Generalitat de Catalunya en el marco del programa de fomento del autoempleo juvenil.';
+
+/**
+ * Atajos de periodo (Hoy · 7 días · 30 días · Este mes) encima de los campos de fecha.
+ * En el móvil nadie quiere teclear dos fechas para ver «esta semana».
+ * Pinta los botones en `hueco`, rellena #from y #to y llama a `alCambiar`.
+ */
+export function atajosPeriodo(hueco, alCambiar, inicial = 30) {
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const hoy = new Date();
+  const OPC = [
+    ['Hoy', 1], ['7 días', 7], ['30 días', 30],
+    ['Este mes', 'mes'], ['90 días', 90],
+  ];
+  hueco.innerHTML = OPC.map(([t, v]) => `<button type="button" data-p="${v}" class="${v === inicial ? 'on' : ''}">${t}</button>`).join('');
+  hueco.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => {
+    const v = b.dataset.p;
+    const desde = v === 'mes' ? new Date(hoy.getFullYear(), hoy.getMonth(), 1) : new Date(Date.now() - (Number(v) - 1) * 86400000);
+    document.getElementById('from').value = iso(desde);
+    document.getElementById('to').value = iso(hoy);
+    hueco.querySelectorAll('[data-p]').forEach((x) => x.classList.toggle('on', x === b));
+    alCambiar();
+  });
+  // Si se tocan las fechas a mano, ningún atajo queda encendido.
+  for (const id of ['from', 'to']) {
+    document.getElementById(id)?.addEventListener('change', () => hueco.querySelectorAll('[data-p]').forEach((x) => x.classList.remove('on')));
+  }
+}

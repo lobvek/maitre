@@ -68,6 +68,9 @@ async function route() {
   const def = ROUTES.find((r) => r.id === id) || ROUTES[0];
   if (!def.roles.includes(app.user.role)) { location.hash = '#/inicio'; return; }
   $$('#links a').forEach((a) => a.classList.toggle('on', a.dataset.route === def.id));
+  // En la barra de abajo, lo que no tiene pestaña propia se enciende en «Más».
+  const enBarra = ['inicio', 'carta', 'pedidos'].includes(def.id) ? def.id : 'mas';
+  $$('#tabbar [data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === enBarra));
   $('#title').textContent = def.label;
   $('#side').classList.remove('open');
   const view = $('#view');
@@ -94,6 +97,8 @@ async function boot() {
   addEventListener('hashchange', route);
   $('#logout').onclick = async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/entrar'; };
   $('#burger').onclick = () => $('#side').classList.toggle('open');
+  $('#tb-mas').onclick = () => $('#side').classList.add('open');
+  $('#velo').onclick = () => $('#side').classList.remove('open');
   $('#burger').innerHTML = icon('burger');
   // El enlace de ayuda lleva escrito de qué local viene y con qué plan: así no hay que
   // preguntarles quiénes son cuando escriben con prisa.

@@ -18,17 +18,17 @@ Diez líneas de código, y **no se puede recuperar después**. Hoy el IVA de una
 recalcula leyendo el producto de hoy: si el bar cambia el tipo en septiembre, las ventas
 de junio salen mal. Antes de que facture un bar de verdad. Ver `contabilidad.md`.
 
-### 2. Los avisos tienen que gritar más según lo que lleven esperando
-Un pedido que lleva 30 segundos y uno que lleva ocho minutos se ven igual. Hay que
-graduarlo por color —verde, ámbar, rojo— según el tiempo de espera, con el umbral que
-decida el local, y que el rojo se note de verdad desde dos metros: es la distancia a la
-que mira un camarero una tablet en la barra. Lo mismo para los avisos de mesa.
+### 2. ~~Los avisos tienen que gritar más~~ — hecho (8 dic)
+Cada ticket y cada aviso de mesa va de verde a ámbar a rojo según lo que lleva esperando el
+cliente; el rojo late y se ve desde lejos. Umbrales fijos por ahora (nuevo: 2/5 min; en
+cocina: 10/20; aviso de mesa: 1/3). **Falta:** que cada local elija sus umbrales en Ajustes.
 
-### 3. Pasada de móvil en serio
-Se arreglaron los fallos que impedían usarlo, pero no está *pensado* para el móvil:
-objetivos táctiles grandes, una mano, menos pasos para lo de siempre (aceptar, servir,
-cobrar), nada de desplazamiento lateral, y que el camarero pueda trabajar sin leer letra
-pequeña con prisa. Es un rediseño de la sala, no un retoque.
+### 3. ~~Pasada de móvil~~ — hecho (8 dic)
+Sala con barra inferior (Pedidos, Mesas, + Pedido, Agotados, Más), botones grandes, columnas
+vacías ocultas y lo más antiguo arriba. Panel con barra inferior; carta con chips y fichas;
+pedidos y analítica con atajos de fechas; tablas que se vuelven tarjetas; diálogos como hoja
+desde abajo; la carta del cliente esconde la cabecera al bajar. **Falta:** probarlo con un
+camarero de verdad durante un servicio y ajustar lo que moleste.
 
 ### 4. Pagar la cuenta entera de la mesa de una vez
 Hoy el cobro con el móvil es por pedido. Cobrar seis rondas de 5 € cuesta más del doble en

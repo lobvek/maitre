@@ -55,6 +55,8 @@ async function boot() {
     state.station = '';
   }
   $('#venue').textContent = state.me.venue?.name || 'Sala';
+  $('#gate').insertAdjacentHTML('beforebegin', `<span class="leyenda movil-no"><span><i style="background:var(--g-500)"></i>a tiempo</span>
+    <span><i style="background:#D9962B"></i>tardando</span><span><i style="background:var(--bad)"></i>urgente</span></span>`);
   document.title = `Sala · ${state.me.venue?.name || 'Maitre'}`;
   if (state.me.venue?.brand_color) document.documentElement.style.setProperty('--brand', state.me.venue.brand_color);
   await refresh();
@@ -68,6 +70,9 @@ async function boot() {
   }, 45000);
   bindChrome();
   paintGate();
+  // Los avisos se pegan justo debajo de la cabecera, mida lo que mida en este móvil.
+  const medir = () => document.documentElement.style.setProperty('--bar-h', `${$('.bar').offsetHeight}px`);
+  medir(); addEventListener('resize', medir);
 }
 
 async function refresh() {
@@ -112,6 +117,21 @@ const mins = (iso) => Math.floor((Date.now() - new Date(iso.replace(' ', 'T') + 
 /** La antigüedad en corto: «7 min», «3 h», «2 d». En barra nadie lee «14445 min». */
 const edad = (m) => (m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`);
 
+/**
+ * Cuánto lleva esperando la mesa, y si eso ya es un problema.
+ * Lo que mide es la espera del cliente, no lo que lleva el pedido en cada columna:
+ * a quien pidió hace doce minutos le da igual que lo aceptaran hace dos.
+ * Un pedido servido solo espera a que le cobren, y eso no es urgente: no se pone rojo.
+ */
+const UMBRAL = { new: [2, 5], accepted: [10, 20], preparing: [10, 20], served: [45, Infinity] };
+function urgencia(o) {
+  const desde = o.status === 'served' ? (o.served_at || o.created_at) : o.created_at;
+  const m = Math.max(0, mins(desde));
+  const [ambar, rojo] = UMBRAL[o.status] || [10, 20];
+  return { m, u: m >= rojo ? 'u-bad' : m >= ambar ? 'u-warn' : 'u-ok' };
+}
+const urgenciaAviso = (c) => { const m = mins(c.created_at); return m >= 3 ? 'u-bad' : m >= 1 ? 'u-warn' : ''; };
+
 /** Líneas del pedido que le tocan a esta estación (barra o cocina). */
 function linesFor(order) {
   if (!state.station) return order.items;
@@ -131,7 +151,7 @@ function pintarTodo() {
   $('#calls').innerHTML = state.calls.map((c) => {
     const label = { waiter: icon('hand') + ' Camarero', bill: icon('receipt') + ' La cuenta',
       water: icon('drop') + ' Agua', help: icon('help') + ' Duda' }[c.type] || c.type;
-    return `<div class="call"><strong>Mesa ${esc(c.table_name || '—')}</strong> ${label}
+    return `<div class="call ${urgenciaAviso(c)}"><strong>Mesa ${esc(c.table_name || '—')}</strong> ${label}
       <span class="muted">${edad(mins(c.created_at))}</span>
       <button class="btn sm green" data-call="${c.id}">Hecho</button></div>`;
   }).join('');
@@ -142,11 +162,16 @@ function pintarTodo() {
   });
 
   // Pedidos
+  const visibles = state.orders.filter(belongsHere);
+  // Dentro de cada columna, primero lo que más espera: lo urgente no se queda abajo.
+  const porEspera = (a, b) => urgencia(b).m - urgencia(a).m;
   $('#tickets').innerHTML = COLS.map((col) => {
-    const list = state.orders.filter((o) => o.status === col.id && belongsHere(o));
-    return `<div class="col"><h2>${col.label}<span>${list.length}</span></h2>
-      <div class="list">${list.map((o) => ticket(o, col)).join('') || '<div class="muted" style="font-size:13px;padding:6px">—</div>'}</div></div>`;
-  }).join('');
+    const list = visibles.filter((o) => o.status === col.id).sort(porEspera);
+    return `<div class="col ${list.length ? '' : 'vacia'}"><h2>${col.label}<span>${list.length}</span></h2>
+      <div class="list">${list.map((o) => ticket(o, col)).join('') || '<div class="vacio-col">Nada por aquí.</div>'}</div></div>`;
+  }).join('') + (visibles.length ? '' : `<div class="todo-al-dia">${icon('check')}
+      <strong>Todo al día</strong>No hay pedidos abiertos. Cuando entre uno, suena y aparece aquí.</div>`);
+  pintarInsignias(visibles);
 
   $$('[data-adv]').forEach((b) => b.onclick = () => ocupado(b, () => advance(Number(b.dataset.adv))));
   $$('[data-print]').forEach((b) => b.onclick = () => printTicket(state.orders.find((o) => o.id === Number(b.dataset.print))));
@@ -167,14 +192,14 @@ function pintarTodo() {
 }
 
 function ticket(o, col) {
-  const age = mins(o.created_at);
-  const cls = age > 15 ? 'bad' : age > 8 ? 'warn' : '';
+  const { m, u } = urgencia(o);
   const mio = o.claimed_by && o.claimed_by === state.me.user.id;
   const deOtro = o.claimed_by && !mio;
-  return `<div class="ticket ${age < 1 && o.status === 'new' ? 'new' : ''} ${age > 20 ? 'late' : ''} ${mio ? 'mine' : ''}" data-flip-id="o${o.id}">
+  return `<div class="ticket ${u} ${m < 1 && o.status === 'new' ? 'new' : ''} ${mio ? 'mine' : ''}" data-flip-id="o${o.id}">
     <header><span class="mesa">Mesa ${esc(o.table_name)}
       ${o.payment_status === 'paid' ? `<span class="tag green">${icon('check')}Pagado</span>` : ''}</span>
-      <span class="clock ${cls}">${esc(o.code)} · ${edad(age)}</span></header>
+      <span class="row" style="gap:8px"><span class="codigo">${esc(o.code)}</span>
+      <span class="espera ${u}" title="Lo que lleva esperando la mesa">${icon('clock')}${edad(m)}</span></span></header>
     ${o.claimed_by ? `<div class="claimed">${icon('user')}${mio ? 'Lo estás metiendo tú' : esc(o.claimed_name) + ' lo está metiendo'}</div>` : ''}
     <ul>${linesFor(o).map((li) => `<li><b>${li.qty}×</b><span>${esc(li.name)}
       ${!state.station && li.station ? `<span class="st">${li.station === 'barra' ? 'barra' : 'cocina'}</span>` : ''}
@@ -183,14 +208,54 @@ function ticket(o, col) {
     ${o.note ? `<div style="padding:0 12px 8px" class="opts"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-note"/></svg> ${esc(o.note)}</div>` : ''}
     ${o.guest_name ? `<div style="padding:0 12px 8px" class="opts"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-user"/></svg> ${esc(o.guest_name)}</div>` : ''}
     <footer><strong>${money(o.total_cents)}</strong><span class="grow"></span>
-      ${can('kds') ? `<button class="btn sm ghost" data-print="${o.id}" title="Imprimir comanda">${icon('print')}</button>` : ''}
-      <button class="btn sm ghost" data-cancel="${o.id}" title="Cancelar">${icon('x')}</button>
+      <span class="secundarias">
+      ${can('kds') ? `<button class="btn sm ghost" data-print="${o.id}" title="Imprimir comanda" aria-label="Imprimir comanda">${icon('print')}</button>` : ''}
+      <button class="btn sm ghost" data-cancel="${o.id}" title="Cancelar" aria-label="Cancelar pedido">${icon('x')}</button>
       ${o.status === 'new' && !o.claimed_by
         ? `<button class="btn sm" data-claim="${o.id}">Lo cojo yo</button>` : ''}
-      ${mio ? `<button class="btn sm ghost" data-release="${o.id}" title="Soltarlo">${icon('refresh')}</button>` : ''}
+      ${mio ? `<button class="btn sm ghost" data-release="${o.id}" title="Soltarlo" aria-label="Soltarlo">${icon('refresh')}</button>` : ''}
+      </span>
       <button class="btn sm primary" data-adv="${o.id}" ${deOtro ? 'disabled title="Lo tiene ' + esc(o.claimed_name) + '"' : ''}>
         ${o.status === 'served' && o.payment_status === 'paid' ? 'Cerrar' : mio ? 'Metido en TPV' : col.next}</button></footer>
   </div>`;
+}
+
+/** Números rojos de la barra de abajo: pedidos sin aceptar y mesas que llaman. */
+function pintarInsignias(visibles) {
+  const nuevos = visibles.filter((o) => o.status === 'new').length;
+  const b1 = $('#b-pedidos'), b2 = $('#b-mesas');
+  if (b1) b1.textContent = nuevos ? String(nuevos) : '';
+  if (b2) b2.textContent = state.calls.length ? String(state.calls.length) : '';
+  document.title = `${nuevos ? `(${nuevos}) ` : ''}Sala · ${state.me?.venue?.name || 'Maitre'}`;
+}
+
+function cambiarPestana(tab) {
+  transicion(() => {
+    state.tab = tab;
+    $$('.tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+    $$('#tabbar [data-go]').forEach((x) => x.classList.toggle('on', x.dataset.go === tab));
+    $('#tickets').classList.toggle('hidden', tab !== 'tickets');
+    $('#mesas').classList.toggle('hidden', tab !== 'mesas');
+    scrollTo({ top: 0 });
+  });
+}
+
+/** «Más»: lo que se usa una vez por turno, fuera del camino del pulgar. */
+async function abrirMas() {
+  const v = state.me.venue;
+  const body = el('div', { html: `<div class="mas-lista">
+    <button class="btn" id="m-push">${icon('vibrate')} Avisos en este móvil</button>
+    <button class="btn" id="m-sound">${icon(state.sound ? 'sound-on' : 'sound-off')} Sonido: ${state.sound ? 'activado' : 'apagado'}</button>
+    ${v.order_gate === 'code' ? `<div class="notice warn">Código de mesa de hoy: <strong>${esc(v.order_code || '—')}</strong></div>` : ''}
+    <a class="btn" href="/panel">${icon('home')} Ir al panel</a>
+    <a class="btn" target="_blank" rel="noopener" href="${soporteUrl(`${v?.name || 'un local'}, desde la pantalla de sala`)}">${icon('help')} Ayuda por WhatsApp</a>
+  </div>` });
+  body.querySelector('#m-push').onclick = () => $('#push').click();
+  body.querySelector('#m-sound').onclick = (e) => {
+    $('#sound').click();
+    e.currentTarget.innerHTML = `${icon(state.sound ? 'sound-on' : 'sound-off')} Sonido: ${state.sound ? 'activado' : 'apagado'}`;
+  };
+  await modal({ title: 'Más', body, save: '', cancel: 'Cerrar' });
 }
 
 function mesa(t) {
@@ -464,12 +529,12 @@ function bindChrome() {
   // Los navegadores no dejan sonar nada hasta que el usuario toca la pantalla.
   addEventListener('pointerdown', unlockAudio, { once: true });
   addEventListener('keydown', unlockAudio, { once: true });
-  $$('.tabs button').forEach((b) => b.onclick = () => transicion(() => {
-    $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    state.tab = b.dataset.tab;
-    $('#tickets').classList.toggle('hidden', state.tab !== 'tickets');
-    $('#mesas').classList.toggle('hidden', state.tab !== 'mesas');
-  }));
+  $$('.tabs button').forEach((b) => b.onclick = () => cambiarPestana(b.dataset.tab));
+  $$('#tabbar [data-go]').forEach((b) => b.onclick = () => { haptic(8); cambiarPestana(b.dataset.go); });
+  $('#tb-nuevo').onclick = () => newOrder().catch((e) => toast(e.message, 'err'));
+  $('#tb-agotados').onclick = () => openAgotados().catch((e) => toast(e.message, 'err'));
+  $('#tb-mas').onclick = () => abrirMas().catch((e) => toast(e.message, 'err'));
+  if (!can('kds')) $('#tb-agotados').classList.add('hidden');
   $('#sound').onclick = () => {
     state.sound = !state.sound;
     localStorage.setItem('maitre_sound', state.sound ? '1' : '0');

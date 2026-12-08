@@ -340,3 +340,117 @@ tbody tr:last-child td { border-bottom: 0; }
   .track { display: flex; gap: 5px; margin: 13px 0; }
   .track div { flex: 1; height: 5px; border-radius: 4px; background: var(--line); transition: background var(--t-slow) var(--ease); }
   .track div.on { background: var(--brand); }
+
+
+/* ============================================================================
+   Capa móvil
+   Lo de arriba es el sistema. Esto es cómo se comporta en un teléfono: el pulgar
+   llega abajo y no arriba, las ventanas se convierten en hojas que suben, las
+   tablas se convierten en tarjetas y nada se esconde bajo la barra del iPhone.
+   ========================================================================== */
+
+:root { --nav-h: 0px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+* { -webkit-tap-highlight-color: transparent; }
+
+/* Los avisos no pueden salir debajo de la barra inferior. */
+#toasts { bottom: calc(18px + var(--nav-h) + var(--safe-b)); }
+
+/* --- Barra inferior (sala y panel en el móvil) -------------------------- */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  :root { --nav-h: 64px; }
+  .tabbar {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    height: calc(var(--nav-h) + var(--safe-b)); padding: 6px 6px var(--safe-b);
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    border-top: 1px solid var(--line);
+  }
+  .tabbar a, .tabbar button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 0; padding: 4px 2px; border: 0; background: transparent; border-radius: 14px;
+    font: 600 11px/1.1 var(--sans); color: var(--ink-3); text-decoration: none; cursor: pointer;
+    position: relative; transition: color var(--t) var(--ease-micro), background var(--t) var(--ease-micro);
+  }
+  .tabbar .i { width: 23px; height: 23px; }
+  .tabbar .on { color: var(--brand); }
+  .tabbar .on .i { stroke-width: 2.1; }
+  .tabbar a:active, .tabbar button:active { background: var(--g-50); }
+  /* La acción principal va en el centro, más grande: es lo que más se pulsa. */
+  .tabbar .main { color: var(--brand-ink); }
+  .tabbar .main .pastilla { display: grid; place-items: center; width: 46px; height: 34px; border-radius: 12px;
+    background: var(--brand); box-shadow: var(--sh-2); }
+  .tabbar .main .i { width: 21px; height: 21px; }
+  .tabbar .main span:last-child { color: var(--ink-2); }
+  .tabbar .badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+    box-shadow: 0 0 0 2px var(--paper); }
+  .tabbar .badge:empty { display: none; }
+  body.con-tabbar { padding-bottom: calc(var(--nav-h) + var(--safe-b)); }
+}
+
+/* --- Ventanas → hojas que suben desde abajo ----------------------------- */
+@media (max-width: 640px) {
+  .modal-bg { align-items: flex-end; padding: 0; }
+  .modal { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; animation: up .34s var(--ease-out); }
+  .modal header { padding: 20px 18px 14px; }
+  .modal header::before { content: ''; position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 40px; height: 4.5px; border-radius: 3px; background: var(--line); }
+  .modal .body { padding: 16px 18px; }
+  .modal footer { padding: 12px 18px calc(12px + var(--safe-b)); }
+  .modal footer .btn { flex: 1; min-height: 48px; }
+}
+
+/* --- Tablas que en el móvil son tarjetas ---------------------------------
+   Una tabla de siete columnas no cabe en 375 px y el scroll lateral esconde
+   justo lo importante. Con .resp cada fila se apila: lo principal arriba, el
+   resto como pares etiqueta–valor. Cada celda dice su etiqueta en data-l. */
+@media (max-width: 760px) {
+  table.resp thead { display: none; }
+  table.resp, table.resp tbody { display: block; }
+  table.resp tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+    padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+  table.resp tr:last-child { border-bottom: 0; }
+  table.resp td { display: block; padding: 0; border: 0; text-align: left; }
+  table.resp td.num { text-align: right; }
+  table.resp td[data-l]::before { content: attr(data-l) ' '; color: var(--ink-3); font-size: 12px; }
+  table.resp td.full { grid-column: 1 / -1; }
+  table.resp td.vacia { display: none; }
+  table.resp tbody tr:hover { background: transparent; }
+  table.resp tbody tr:active { background: var(--g-50); }
+  .card:has(> table.resp) { overflow: visible; }
+}
+
+/* --- Rejillas de cifras: dos por fila, no una tarjeta gigante por cifra --- */
+@media (max-width: 760px) {
+  .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 13px 14px; }
+  .kpi .k { font-size: 10.5px; }
+  .kpi .v { font-size: 1.45rem; }
+  .kpi .d { font-size: 11.5px; }
+  .card { padding: 16px; }
+  .view h2, .card h2 { font-size: 1.25rem; }
+}
+
+/* --- Filtros de periodo ---------------------------------------------------
+   En el móvil nadie quiere teclear dos fechas: atajos arriba, y las fechas
+   exactas en una fila de dos. */
+.periodos { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; padding: 2px; }
+.periodos::-webkit-scrollbar { display: none; }
+.periodos button { flex: none; padding: 8px 14px; border-radius: var(--r-pill); border: 1px solid var(--line);
+  background: var(--surface); font: 600 13.5px var(--sans); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.periodos button.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.filtros > div { min-width: 0; }
+@media (max-width: 760px) {
+  .filtros { display: grid; grid-template-columns: 1fr 1fr; }
+  .filtros .ancho { grid-column: 1 / -1; }
+  .filtros .acciones { grid-column: 1 / -1; display: flex; gap: 10px; }
+  .filtros .acciones .btn { flex: 1; }
+  .filtros input[type=date] { padding: 10px; font-size: 14px; }
+}
+
+/* --- Carriles de chips con scroll lateral (categorías, estaciones…) ---- */
+.carril { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
+.carril::-webkit-scrollbar { display: none; }

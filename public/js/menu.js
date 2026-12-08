@@ -691,7 +691,23 @@ function openFilters() {
 }
 
 // Resalta la categoría visible al hacer scroll.
+let ultimoY = 0, quieto = 0;
 addEventListener('scroll', () => {
+  // Dirección: bajando se recoge la cabecera, subiendo vuelve, y nunca con el buscador en uso.
+  // Ojo: al recogerse, la cabecera cambia de alto y el propio navegador mueve el scroll.
+  // Ese salto no lo ha hecho el dedo, así que durante la animación no se escucha; si no,
+  // la cabecera se abre y se cierra sola en bucle.
+  const dy = scrollY - ultimoY;
+  if (Date.now() < quieto) { ultimoY = scrollY; }
+  else {
+    const raiz = document.documentElement;
+    const buscando = document.activeElement?.classList?.contains('m-search') || document.querySelector('.m-search')?.value;
+    const recoger = dy > 8 && scrollY > 160 && !buscando;
+    const abrir = dy < -24 || scrollY < 120 || buscando;
+    if (recoger && !raiz.classList.contains('bajando')) { raiz.classList.add('bajando'); quieto = Date.now() + 450; }
+    else if (abrir && raiz.classList.contains('bajando')) { raiz.classList.remove('bajando'); quieto = Date.now() + 450; }
+    if (Math.abs(dy) > 8) ultimoY = scrollY;
+  }
   const titles = [...document.querySelectorAll('.cat-title[id]')];
   const cur = titles.filter((h) => h.getBoundingClientRect().top < 160).pop();
   document.documentElement.classList.toggle('scrolled', scrollY > 30);

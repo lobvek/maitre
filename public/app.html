@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Panel · Maitre</title>
 <link rel="icon" href="/assets/favicon.ico" sizes="32x32">
 <link rel="icon" href="/assets/icon-192.png" type="image/png" sizes="192x192">
@@ -37,17 +37,31 @@
   .view { padding: 28px; max-width: 1200px; }
   .view > * { animation: enter .34s var(--ease-out) both; }
   .burger { display: none; }
+  .velo { display: none; }
   @media (max-width: 880px) {
     body { display: block; }
-    nav.side { position: fixed; z-index: 60; transform: translateX(-100%); transition: transform var(--t) var(--ease); box-shadow: var(--sh-3); }
+    nav.side { position: fixed; z-index: 80; transform: translateX(-100%); transition: transform var(--t-mid) var(--ease-macro);
+      box-shadow: var(--sh-3); padding-top: var(--safe-t); }
     nav.side.open { transform: none; }
     .burger { display: inline-flex; }
     .view { padding: 18px 16px; }
     .topbar { padding: 12px 16px; }
+    .velo { position: fixed; inset: 0; z-index: 75; background: rgba(35,36,28,.4); backdrop-filter: blur(2px); }
+    nav.side.open + .velo { display: block; animation: fade .2s var(--ease); }
+  }
+  /* En el teléfono la navegación baja a donde llega el pulgar. La hamburguesa
+     se va: «Más» abre el mismo menú completo. */
+  @media (max-width: 760px) {
+    .burger { display: none; }
+    .topbar { padding: calc(12px + var(--safe-t)) 16px 12px; }
+    .topbar h2 { font-size: 1.35rem !important; }
+    #plan-chip .tag { font-size: 11.5px; padding: 3px 9px; }
+    .view { padding: 14px 14px 24px; }
+    .side .links a { padding: 13px 12px; font-size: 15.5px; }
   }
 </style>
 </head>
-<body>
+<body class="con-tabbar">
 <nav class="side" id="side">
   <div class="brand"><img src="/assets/logotipo.png" alt="Maitre"><span class="venue" id="venue-name">—</span></div>
   <div id="group-switch" class="hidden" style="padding:0 14px 10px;display:grid;gap:5px"></div>
@@ -61,6 +75,7 @@
     <a class="btn sm block" id="ayuda" href="#" target="_blank" rel="noopener" style="margin-top:8px">Ayuda por WhatsApp</a>
   </footer>
 </nav>
+<div class="velo" id="velo"></div>
 <main class="app">
   <div class="topbar">
     <button class="btn sm burger" id="burger"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-burger"/></svg></button>
@@ -70,6 +85,13 @@
   </div>
   <div class="view" id="view"></div>
 </main>
+<nav class="tabbar" id="tabbar" aria-label="Panel">
+  <a href="#/inicio" data-tab="inicio"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-home"/></svg><span>Inicio</span></a>
+  <a href="#/carta" data-tab="carta"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-menu"/></svg><span>Carta</span></a>
+  <a href="/sala" class="main"><span class="pastilla"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-tickets"/></svg></span><span>Sala</span></a>
+  <a href="#/pedidos" data-tab="pedidos"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-list"/></svg><span>Pedidos</span></a>
+  <button id="tb-mas" data-tab="mas"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-more"/></svg><span>Más</span></button>
+</nav>
 <script type="module" src="/js/app.js"></script>
 </body>
 </html>

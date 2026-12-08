@@ -1,5 +1,5 @@
 // Analítica del local (plan Pro): ventas, embudo del QR, horas punta y márgenes.
-import { api, money, esc, el, $, $$, chart, num, icon, loader } from '/js/core.js';
+import { api, money, esc, el, $, $$, chart, num, icon, loader, atajosPeriodo } from '/js/core.js';
 import { contarTodo } from '/js/motion.js';
 import { app, hasFeature } from '/js/app.js';
 
@@ -15,10 +15,11 @@ export async function render(root) {
   const from = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
 
   root.innerHTML = `
-    <div class="row wrap-row" style="margin-bottom:18px">
+    <div class="periodos" id="periodos"></div>
+    <div class="filtros" style="margin-bottom:18px">
       <div><label>Desde</label><input type="date" id="from" value="${from}"></div>
       <div><label>Hasta</label><input type="date" id="to" value="${to}"></div>
-      <div style="align-self:flex-end"><button class="btn primary" id="apply">Actualizar</button></div>
+      <div class="acciones"><button class="btn primary" id="apply">Actualizar</button></div>
     </div>
     <div id="out">${loader()}</div>`;
 
@@ -126,5 +127,6 @@ export async function render(root) {
   };
 
   $('#apply').onclick = load;
+  atajosPeriodo($('#periodos'), load);
   await load();
 }
