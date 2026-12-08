@@ -1,5 +1,6 @@
 // Maitre — servidor. Arranque, middlewares, montaje de rutas y páginas públicas.
 import express from 'express';
+import compression from 'compression';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,11 @@ import { PLANS } from './plans.js';
 export function createApp() {
   getDb();
   const app = express();
+  // Comprimido, el JS y el CSS que baja un móvil pesan una cuarta parte. Con 4G flojo en
+  // una terraza es la diferencia entre que la carta salga ya o tarde. El tiempo real (SSE)
+  // va sin comprimir: comprimir retiene los eventos hasta llenar un bloque.
+  app.use(compression({ filter: (req, res) =>
+    !String(res.getHeader('Content-Type') || '').includes('text/event-stream') && compression.filter(req, res) }));
   app.disable('x-powered-by');
   app.set('trust proxy', true);
 

@@ -40,7 +40,7 @@ export async function render(root) {
     <div class="grid g2 stagger">
       <div class="card">
         <h3>Uso actual</h3>
-        <table><tbody>
+        <table class="resp"><tbody>
           <tr><td>Mesas activas</td><td class="num"><strong>${b.tables_used} / ${b.max_tables}</strong></td></tr>
           <tr><td>Plan contratado</td><td class="num"><strong>${esc(b.plan)}</strong></td></tr>
           <tr><td>Cuota mensual</td><td class="num"><strong>${money(b.plans.find((p) => p.id === current)?.price_cents || 0)} + IVA</strong></td></tr>
@@ -51,12 +51,12 @@ export async function render(root) {
       </div>
       <div class="card">
         <h3>Historial</h3>
-        <table><thead><tr><th>Fecha</th><th>Concepto</th><th class="num">Importe</th><th></th></tr></thead>
+        <table class="resp"><thead><tr><th>Concepto</th><th>Fecha</th><th class="num">Importe</th><th></th></tr></thead>
         <tbody>${b.events.map((e) => `<tr>
-          <td>${fmtDate(e.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
-          <td>${esc(e.note || e.type)}</td>
+          <td class="full"><strong>${esc(e.note || e.type)}</strong></td>
+          <td class="muted">${fmtDate(e.created_at, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
           <td class="num">${e.amount_cents ? money(e.amount_cents + e.tax_cents) : '—'}</td>
-          <td class="right">${e.amount_cents ? `<a class="btn ghost sm" href="/api/billing/invoice/${e.id}" target="_blank">Factura</a>` : ''}</td>
+          <td class="right ${e.amount_cents ? 'full' : 'vacia'}">${e.amount_cents ? `<a class="btn ghost sm" href="/api/billing/invoice/${e.id}" target="_blank">Factura</a>` : ''}</td>
         </tr>`).join('') || '<tr><td colspan="4" class="muted">Sin movimientos.</td></tr>'}</tbody></table>
       </div>
     </div>

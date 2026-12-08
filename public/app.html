@@ -9,13 +9,17 @@
 <link rel="preload" href="/assets/fonts/figtree-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="theme-color" content="#646B41">
 <link rel="stylesheet" href="/css/base.css">
+<!-- Se piden a la vez que el CSS, no uno detrás de otro -->
+<link rel="modulepreload" href="/js/app.js">
+<link rel="modulepreload" href="/js/core.js">
+<link rel="modulepreload" href="/js/motion.js">
 <style>
-  body { display: flex; min-height: 100vh; background: var(--cream); }
+  body { display: flex; min-height: 100vh; min-height: 100dvh; background: var(--cream); }
   nav.side { width: 244px; flex: none; background: var(--paper); border-right: 1px solid var(--line);
-    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
-  .brand { padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 9px; }
-  .brand img { width: 118px; align-self: flex-start; }
-  .brand .venue { font-family: var(--display); font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  .side .brand, aside .brand { padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 9px; }
+  .side .brand img, aside .brand img { width: 118px; align-self: flex-start; }
+  .side .brand .venue, aside .brand .venue { font-family: var(--display); font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
   .side .links { flex: 1; overflow-y: auto; padding: 4px 11px; }
   .side a { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: var(--r-sm);
     color: var(--ink-2); text-decoration: none; font-size: 14.5px; font-weight: 500; margin-bottom: 2px;

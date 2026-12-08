@@ -1,5 +1,5 @@
 // Gestor de carta: categorías, productos, alérgenos, opciones e importación.
-import { api, money, esc, el, $, $$, toast, modal, confirmDialog, icon, loader } from '/js/core.js';
+import { api, money, esc, el, $, $$, toast, modal, confirmDialog, icon, loader, reducirFoto } from '/js/core.js';
 import { app, can, hasFeature } from '/js/app.js';
 
 let cats = [], items = [], catalog = null, sel = null;
@@ -62,9 +62,8 @@ export async function render(root) {
         border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin: 0 3px 0 0; }
       @media (max-width: 760px) {
         .carta-cab { display: grid; gap: 10px; }
-        .carta-acciones { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
-        .carta-acciones::-webkit-scrollbar { display: none; }
-        .carta-acciones .btn { flex: none; }
+        /* Los cuatro a la vista, dos por fila: deslizando de lado, Importar y Exportar no se veían */
+        .carta-acciones { display: grid; grid-template-columns: 1fr 1fr; }
         .carta-grid { grid-template-columns: 1fr; gap: 12px; }
         .cat-lista { display: none; }
         .cat-chips { display: flex; margin: 0 -14px; padding: 2px 14px; }
@@ -296,8 +295,9 @@ async function editItem(item) {
       if (!payload.name[langOf()]) throw new Error(`El producto necesita nombre en ${LANG_NAMES[langOf()] || langOf()}.`);
       const out = item ? await api(`/api/menu/items/${item.id}`, { method: 'PATCH', body: payload })
         : await api('/api/menu/items', { method: 'POST', body: payload });
-      const file = r.querySelector('#img')?.files?.[0];
-      if (file) {
+      const original = r.querySelector('#img')?.files?.[0];
+      if (original) {
+        const file = await reducirFoto(original);
         await api(`/api/menu/items/${out.id}/image`, { method: 'POST', raw: true, body: file, headers: { 'Content-Type': file.type } });
       }
       return out;

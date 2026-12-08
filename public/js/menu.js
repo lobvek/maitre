@@ -173,7 +173,7 @@ function render() {
 
       <footer>
         <a class="m-maitre" href="/" target="_blank" rel="noopener">
-          ${t('byMaitre')} <img src="/assets/logotipo.png" alt="Maitre"></a>
+          ${t('byMaitre')} <img src="/assets/logotipo.png" alt="Maitre" loading="lazy" width="56" height="14"></a>
         <div class="muted" style="font-size:11.5px;margin-top:6px">${t('noTracking')}</div>
         <div class="fse" style="text-align:left">${FSE_TEXT}</div>
         <a href="/privacidad" class="muted" style="font-size:12px">${t('privacy')}</a>
@@ -396,7 +396,7 @@ function openDish(id) {
       <button class="btn ghost sm" data-close><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
     </div>
     <div class="sheet-body">
-      ${i.image_path ? `<img src="${esc(i.image_path)}" style="width:100%;border-radius:12px;margin-bottom:14px" alt="">` : ''}
+      ${i.image_path ? `<img src="${esc(i.image_path)}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:14px;background:var(--surface-2)" alt="" decoding="async">` : ''}
       ${allergenLine(i)}
       ${groups}
       ${state.data.allow_notes ? `<div class="field"><label>${t('note')}</label>
@@ -484,7 +484,7 @@ function showInfo(i) {
   if (!i) return;
   sheet(`<div class="sheet-head"><h3 style="margin:0">${esc(i.name)}</h3><button class="btn ghost sm" data-close><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button></div>
     <div class="sheet-body">
-      ${i.image_path ? `<img src="${esc(i.image_path)}" style="width:100%;border-radius:12px;margin-bottom:14px" alt="">` : ''}
+      ${i.image_path ? `<img src="${esc(i.image_path)}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;margin-bottom:14px;background:var(--surface-2)" alt="" decoding="async">` : ''}
       <p>${esc(i.description || '')}</p>
       <p style="font-size:18px"><strong>${money(i.price_cents, state.data.venue.currency)}</strong></p>
       ${allergenLine(i)}

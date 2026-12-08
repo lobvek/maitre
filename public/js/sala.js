@@ -294,7 +294,7 @@ async function openAgotados() {
   const items = await api('/api/menu/items');
   const body = el('div', { html: `
     <input id="q" placeholder="Buscar producto…" style="margin-bottom:12px">
-    <div id="lista" style="max-height:52vh;overflow:auto"></div>` });
+    <div id="lista" style="max-height: 52vh; max-height: 52dvh;overflow:auto"></div>` });
   const nombre = (i) => i.name.es || Object.values(i.name)[0] || '';
   const draw = (filtro = '') => {
     body.querySelector('#lista').innerHTML = items

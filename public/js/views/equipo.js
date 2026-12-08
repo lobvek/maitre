@@ -11,15 +11,15 @@ export async function render(root) {
       <div class="muted">${team.length} personas con acceso</div>
       <button class="btn sm primary" id="add">+ Añadir persona</button>
     </div>
-    <div class="card" style="padding:0"><table>
-      <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>PIN</th><th>Último acceso</th><th></th></tr></thead>
+    <div class="card" style="padding:0"><table class="resp">
+      <thead><tr><th>Nombre</th><th>Rol</th><th>Email</th><th>PIN</th><th>Último acceso</th><th></th></tr></thead>
       <tbody>${team.map((u) => `<tr>
         <td><strong>${esc(u.name)}</strong>${u.active ? '' : ' <span class="tag red">inactivo</span>'}</td>
-        <td class="muted">${esc(u.email)}</td>
-        <td><span class="tag ${u.role === 'owner' ? 'brand' : ''}">${ROLE[u.role]}</span></td>
-        <td class="mono">${esc(u.pin || '—')}</td>
-        <td class="muted">${u.last_login_at ? fmtDate(u.last_login_at) : 'nunca'}</td>
-        <td class="right">${u.role === 'owner' ? '' : `<button class="btn sm" data-edit="${u.id}">Editar</button>`}</td>
+        <td class="num"><span class="tag ${u.role === 'owner' ? 'brand' : ''}">${ROLE[u.role]}</span></td>
+        <td class="muted full">${esc(u.email)}</td>
+        <td class="mono" data-l="PIN">${esc(u.pin || '—')}</td>
+        <td class="muted num" data-l="Último acceso">${u.last_login_at ? fmtDate(u.last_login_at) : 'nunca'}</td>
+        <td class="right ${u.role === 'owner' ? 'vacia' : 'full'}">${u.role === 'owner' ? '' : `<button class="btn sm" data-edit="${u.id}">Editar</button>`}</td>
       </tr>`).join('')}</tbody></table></div>
     <div class="notice info" style="margin-top:18px">
       <strong>Qué puede hacer cada rol.</strong> El personal de <em>sala</em> ve pedidos y mesas y puede marcar productos

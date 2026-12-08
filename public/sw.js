@@ -12,7 +12,7 @@ const ESPERA = `<!doctype html><html lang="es"><head><meta charset="utf-8">
  /* Las fuentes propias si el navegador aún las tiene guardadas (se cachean una semana);
     si no, la del sistema. Nunca bloquean: esta pantalla tiene que salir ya. */
  @font-face{font-family:Fraunces;src:url(/assets/fonts/fraunces-latin-600.woff2) format('woff2');font-weight:600;font-display:swap}
- @font-face{font-family:Figtree;src:url(/assets/fonts/figtree-latin-500.woff2) format('woff2');font-weight:500;font-display:swap}
+ @font-face{font-family:Figtree;src:url(/assets/fonts/figtree-latin-600.woff2) format('woff2');font-weight:300 800;font-display:swap}
  :root{--g900:#2C3021;--ink3:#847F70;--coffee:#5A351D;--cream:#F8F1E1;--line:#E3DCCA;--brand:#646B41}
  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--cream);color:var(--g900);
   font:500 16px/1.5 Figtree,system-ui,-apple-system,sans-serif;text-align:center;padding:24px}

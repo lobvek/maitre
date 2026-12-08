@@ -324,3 +324,27 @@ export function atajosPeriodo(hueco, alCambiar, inicial = 30) {
     document.getElementById(id)?.addEventListener('change', () => hueco.querySelectorAll('[data-p]').forEach((x) => x.classList.remove('on')));
   }
 }
+
+/**
+ * Reduce una foto antes de subirla. Una foto de móvil pesa 3-5 MB y 4000 px; en la carta se
+ * ve a 400 px como mucho. Se deja en 1200 px (nítida en pantallas retina) y en WebP o JPEG,
+ * que suele quedar en 100-200 KB: la carta del cliente carga diez veces más rápido.
+ * Si algo falla, o el resultado no es más pequeño, se sube la original.
+ */
+export async function reducirFoto(file, max = 1200) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const blob = (t, q) => new Promise((ok) => c.toBlob(ok, t, q));
+    let out = await blob('image/webp', 0.82);
+    // Safari antiguo no sabe hacer WebP y devuelve PNG: entonces JPEG.
+    if (!out || out.type !== 'image/webp') out = await blob('image/jpeg', 0.84);
+    return out && out.size < file.size ? out : file;
+  } catch { return file; }
+}
