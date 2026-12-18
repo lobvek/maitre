@@ -325,6 +325,10 @@ const MIGRATIONS = [
   // la foto del QR que no obliga al camarero a abrir y cerrar mesas.
   ['venues', 'order_from', "TEXT DEFAULT ''"],
   ['venues', 'order_to', "TEXT DEFAULT ''"],
+  // Servicio en directo: pausar los pedidos del móvil cuando la cocina va a tope (la carta
+  // sigue visible) y cerrar cocina cuando ya solo se sirve barra.
+  ['venues', 'orders_paused', 'INTEGER NOT NULL DEFAULT 0'],
+  ['venues', 'kitchen_closed', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 function migrate(database) {
@@ -338,6 +342,15 @@ function migrate(database) {
   database.exec(`UPDATE venues SET plan = 'mesa' WHERE plan = 'basic'`);
   database.exec(`UPDATE venues SET plan = 'servicio' WHERE plan = 'pro'`);
   database.exec(`UPDATE venues SET plan = 'local' WHERE plan = 'conectado'`);
+  // Los datos de muestra pusieron «Leche» (obligatorio) en el café solo y no dejaba pedirlo.
+  // Se pasa al café con leche del mismo local; si no hay, se quita.
+  const malos = database.prepare(`SELECT g.id, i.venue_id FROM option_groups g JOIN items i ON i.id = g.item_id
+    WHERE g.name = 'Leche' AND i.name LIKE '%Café solo%'`).all();
+  for (const g of malos) {
+    const destino = database.prepare(`SELECT id FROM items WHERE venue_id = ? AND (name LIKE '%con leche%' OR name LIKE '%Cortado%') LIMIT 1`).get(g.venue_id);
+    if (destino) database.prepare('UPDATE option_groups SET item_id = ? WHERE id = ?').run(destino.id, g.id);
+    else { database.prepare('DELETE FROM options WHERE group_id = ?').run(g.id); database.prepare('DELETE FROM option_groups WHERE id = ?').run(g.id); }
+  }
   // Cada mesa recibe un código permanente para la madera.
   const sinCodigo = database.prepare('SELECT id FROM tables WHERE qr_code IS NULL').all();
   const upd = database.prepare('UPDATE tables SET qr_code = ? WHERE id = ?');

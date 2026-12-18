@@ -145,7 +145,12 @@
     .bar { position: sticky; top: 0; z-index: 30; flex-wrap: nowrap; gap: 10px;
       padding: calc(10px + var(--safe-t)) 14px 10px; }
     .bar .brand img, .bar .tabs, .bar #push, .bar #sound, .bar #new-order, .bar #agotados,
-    .bar a[href="/panel"], .bar #ayuda { display: none; }
+    .bar #ayuda { display: none; }
+    /* Volver al panel siempre a mano: el dueño se quedaba atrapado en la sala sin el «atrás» del navegador */
+    .bar .volver { padding: 8px 6px; min-width: 40px; margin-left: -6px; }
+    .bar .volver span { display: none; }
+    /* En el móvil basta el punto verde: el texto «en directo» partía la barra en dos líneas */
+    .live #livetxt { display: none; }
     .bar .venue { border: 0; padding: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
     .bar .brand { min-width: 0; }
     .bar #station { padding: 7px 30px 7px 12px !important; font-size: 13px !important; min-height: 38px; }
@@ -181,10 +186,23 @@
     .mesa-card .tag { font-size: 11px; padding: 2px 7px; }
     #mesas h3 { font-size: 1.05rem; margin: 14px 2px 8px !important; }
   }
+  /* Servicio pausado o cocina cerrada: una franja que no se puede pasar por alto, con el
+     botón para deshacerlo al lado. Lo que se ve en sala es lo que ve el cliente. */
+  #servicio:empty { display: none; }
+  #servicio { display: grid; gap: 6px; padding: 10px 20px 0; }
+  .franja { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; font-weight: 600; font-size: 14.5px; }
+  .franja.pausa { background: var(--bad); color: #fff; }
+  .franja.cocina { background: var(--warn-soft); color: #8A5810; }
+  .franja span { flex: 1; }
+  .franja .btn { background: #fff; color: var(--ink); border-color: transparent; }
+  .mas-lista .btn.peligro { border-color: var(--bad); color: var(--bad); }
+  .mas-lista .btn.activo { background: var(--bad); color: #fff; border-color: var(--bad); }
+  @media (max-width: 760px) { .bar #pausa, .bar #cocina { display: none; } #servicio { padding: 10px 12px 0; } }
 </style>
 </head>
 <body class="con-tabbar">
 <div class="bar">
+  <a class="btn sm ghost volver" href="/panel" aria-label="Volver al panel"><svg class="i" aria-hidden="true"><use href="/assets/icons.svg?v=2#i-left"/></svg><span>Panel</span></a>
   <div class="brand"><img src="/assets/logotipo.png" alt="Maitre"><span class="venue" id="venue">Sala</span></div>
   <span class="live"><span class="dot" id="dot"></span><span id="livetxt">en directo</span></span>
   <div class="tabs">
@@ -198,14 +216,16 @@
   </select>
   <span class="grow"></span>
   <span id="gate"></span>
+  <button class="btn sm" id="pausa" title="Pausar los pedidos desde el móvil: la carta sigue visible">Pausar pedidos</button>
+  <button class="btn sm" id="cocina" title="Solo se podrá pedir lo de barra">Cerrar cocina</button>
   <button class="btn sm" id="agotados" title="Marcar productos agotados">Agotados</button>
   <button class="btn sm" id="push" title="Recibir avisos en este móvil aunque esté bloqueado"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-vibrate"/></svg> Avisos</button>
   <button class="btn sm" id="sound" title="Aviso sonoro"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-bell"/></svg></button>
   <button class="btn sm" id="new-order">+ Pedido</button>
-  <a class="btn sm ghost" href="/panel">Panel</a>
   <a class="btn sm ghost" id="ayuda" href="#" target="_blank" rel="noopener" title="Ayuda por WhatsApp">Ayuda</a>
 </div>
 <div id="calls"></div>
+<div id="servicio"></div>
 <main>
   <div id="tickets" class="cols"></div>
   <div id="mesas" class="hidden"></div>

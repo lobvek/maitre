@@ -161,6 +161,8 @@ function render() {
       ${d.preview && self === top ? `<div class="notice info" style="margin:14px 0">${t('preview')}</div>` : ''}
       ${d.gate?.closed_now
         ? `<div class="notice warn" style="margin:14px 0">${t('closedNow', { h: esc(d.gate.hours) })}</div>` : ''}
+      ${d.paused && !d.gate?.closed_now ? `<div class="notice warn" style="margin:14px 0">${t('paused')}</div>` : ''}
+      ${d.kitchen_closed ? `<div class="notice info" style="margin:14px 0">${t('kitchenClosed')}</div>` : ''}
       ${d.table && d.can_order && d.gate?.mode === 'occupied' && !d.gate.table_open
         ? `<div class="notice warn" style="margin:14px 0">${t('tableWait')}</div>` : ''}
       ${rondaHtml()}

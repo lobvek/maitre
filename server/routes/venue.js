@@ -6,6 +6,7 @@ import { get, update, audit, all } from '../db.js';
 import { UPLOAD_DIR } from '../db.js';
 import { requireAuth, requireRole, requireVenue } from '../auth.js';
 import { publicVenue } from './auth.js';
+import { publish } from '../realtime.js';
 import { bad, ok, token, ALLERGENS, TAGS, IDIOMAS_CARTA } from '../utils.js';
 
 export const router = Router();
@@ -103,6 +104,24 @@ router.post('/order-code', requireRole('staff'), (req, res) => {
   update('venues', req.venue.id, { order_code: code });
   audit(req.venue.id, req.user.id, 'venue.order_code_rotated');
   res.json({ order_code: code });
+});
+
+/**
+ * POST /api/venue/service — mandos del servicio en directo, al alcance de cualquiera del personal
+ * (en un turno de dos, quien está en sala es quien tiene que poder pausar).
+ *  - orders_paused: la carta sigue visible, los pedidos nuevos desde el móvil se rechazan con
+ *    un aviso al cliente. Lo que ya se envió no se toca.
+ *  - kitchen_closed: la carta solo enseña lo de barra; lo de cocina no se puede pedir.
+ */
+router.post('/service', requireRole('staff'), (req, res) => {
+  const patch = {};
+  for (const k of ['orders_paused', 'kitchen_closed']) if (k in (req.body || {})) patch[k] = req.body[k] ? 1 : 0;
+  if (!Object.keys(patch).length) return bad(res, 'Nada que cambiar.');
+  update('venues', req.venue.id, patch);
+  for (const [k, v] of Object.entries(patch)) audit(req.venue.id, req.user.id, `venue.${k}_${v ? 'on' : 'off'}`);
+  const v = get('SELECT orders_paused, kitchen_closed FROM venues WHERE id = ?', req.venue.id);
+  publish(`venue:${req.venue.id}`, 'service', v);
+  res.json(v);
 });
 
 /** Catálogos fijos que usa el front (alérgenos UE y etiquetas). */

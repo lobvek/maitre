@@ -115,8 +115,11 @@ router.get('/:slug/:token', resolve, (req, res) => {
   const toggles = parseJson(venue.features, {});
   const showAll = req.query.all === '1';
 
+  // Cocina cerrada: solo lo de barra (copas, cervezas, olivas). Se esconde, no se tacha:
+  // a esas horas el cliente quiere ver lo que puede pedir, no lo que ya no.
   const categories = all('SELECT * FROM categories WHERE venue_id = ? AND active = 1 ORDER BY sort, id', venue.id)
     .filter((c) => showAll || categoryVisible(c))
+    .filter((c) => !venue.kitchen_closed || c.station !== 'cocina')
     .map((c) => ({ id: c.id, name: i18n(c.name, lang), description: i18n(c.description, lang) }));
 
   const items = all(
@@ -153,7 +156,9 @@ router.get('/:slug/:token', resolve, (req, res) => {
     categories,
     items,
     catalog: { allergens: allergensIn(lang), tags: tagsIn(lang) },
-    can_order: !!req.pubTable && hasFeature(venue, 'orders') && toggles.orders !== false && !fueraDeHorario(venue),
+    can_order: !!req.pubTable && hasFeature(venue, 'orders') && toggles.orders !== false && !fueraDeHorario(venue) && !venue.orders_paused,
+    paused: !!venue.orders_paused,
+    kitchen_closed: !!venue.kitchen_closed,
     gate: {
       mode: venue.order_gate || 'open',
       closed_now: fueraDeHorario(venue),
@@ -193,6 +198,9 @@ router.post('/:slug/:token/order', resolve, (req, res) => {
   const toggles = parseJson(venue.features, {});
   if (!hasFeature(venue, 'orders') || toggles.orders === false) {
     return bad(res, 'Este local no acepta pedidos desde la mesa. Avisa al personal.', 403);
+  }
+  if (venue.orders_paused) {
+    return res.status(403).json({ error: 'paused', message: 'Ahora mismo el local ha pausado los pedidos desde el móvil. Prueba en unos minutos o avisa al personal.' });
   }
   const bloqueo = checkGate(venue, req.pubTable, req.body);
   if (bloqueo) return res.status(403).json({ error: bloqueo.code, message: bloqueo.error });

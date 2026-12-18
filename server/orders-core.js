@@ -43,6 +43,7 @@ export function priceLines(venue, rawLines, lang = 'es') {
 
     const unit = item.price_cents + delta;
     const cat = item.category_id ? get('SELECT station FROM categories WHERE id = ?', item.category_id) : null;
+    if (venue.kitchen_closed && cat?.station === 'cocina') { errors.push(`${i18n(item.name, lang)}: la cocina ya está cerrada.`); continue; }
     lines.push({
       item_id: item.id,
       station: cat?.station || '',

@@ -97,6 +97,7 @@ function connect() {
     'call.updated': (c) => { state.calls = state.calls.filter((x) => x.id !== c.id); paint(); },
     'table.updated': () => api('/api/tables').then((r) => { state.tables = r.tables; paint(); }),
     'tables.changed': () => refresh(),
+    service: (v) => { Object.assign(state.me.venue, v); pintarServicio(); },
     'review.created': (r) => toast(`Mesa ${r.table_name} os ha valorado con ${'★'.repeat(r.rating)}`, 'ok'),
   });
   setInterval(() => { if (document.visibilityState === 'visible') refresh().catch(() => {}); }, 60000);
@@ -241,9 +242,31 @@ function cambiarPestana(tab) {
 }
 
 /** «Más»: lo que se usa una vez por turno, fuera del camino del pulgar. */
+/** Pausar pedidos / cerrar cocina. Cualquiera del personal puede: en un turno de dos, es quien está en sala. */
+async function servicio(patch) {
+  const v = await api('/api/venue/service', { method: 'POST', body: patch });
+  Object.assign(state.me.venue, v);
+  pintarServicio();
+  if ('orders_paused' in patch) toast(v.orders_paused ? 'Pedidos del móvil en pausa. La carta sigue visible.' : 'Pedidos del móvil reanudados', 'ok');
+  if ('kitchen_closed' in patch) toast(v.kitchen_closed ? 'Cocina cerrada: en la carta solo queda lo de barra' : 'Cocina abierta otra vez', 'ok');
+}
+
+function pintarServicio() {
+  const v = state.me.venue;
+  $('#servicio').innerHTML = `
+    ${v.orders_paused ? `<div class="franja pausa">${icon('ban')}<span>Pedidos del móvil en pausa</span><button class="btn sm" data-sv="reanudar">Reanudar</button></div>` : ''}
+    ${v.kitchen_closed ? `<div class="franja cocina">${icon('fire-kitchen')}<span>Cocina cerrada · solo barra</span><button class="btn sm" data-sv="abrir">Abrir cocina</button></div>` : ''}`;
+  $$('#servicio [data-sv]').forEach((b) => b.onclick = () => servicio(b.dataset.sv === 'reanudar' ? { orders_paused: false } : { kitchen_closed: false }).catch((e) => toast(e.message, 'err')));
+  const p = $('#pausa'), c = $('#cocina');
+  if (p) { p.textContent = v.orders_paused ? 'Reanudar pedidos' : 'Pausar pedidos'; p.classList.toggle('danger', !!v.orders_paused); }
+  if (c) c.textContent = v.kitchen_closed ? 'Abrir cocina' : 'Cerrar cocina';
+}
+
 async function abrirMas() {
   const v = state.me.venue;
   const body = el('div', { html: `<div class="mas-lista">
+    <button class="btn ${v.orders_paused ? 'activo' : 'peligro'}" id="m-pausa">${icon('ban')} ${v.orders_paused ? 'Reanudar pedidos del móvil' : 'Pausar pedidos del móvil'}</button>
+    <button class="btn" id="m-cocina">${icon('fire-kitchen')} ${v.kitchen_closed ? 'Abrir cocina' : 'Cerrar cocina (solo barra)'}</button>
     <button class="btn" id="m-push">${icon('vibrate')} Avisos en este móvil</button>
     <button class="btn" id="m-sound">${icon(state.sound ? 'sound-on' : 'sound-off')} Sonido: ${state.sound ? 'activado' : 'apagado'}</button>
     ${v.order_gate === 'code' ? `<div class="notice warn">Código de mesa de hoy: <strong>${esc(v.order_code || '—')}</strong></div>` : ''}
@@ -251,6 +274,9 @@ async function abrirMas() {
     <a class="btn" target="_blank" rel="noopener" href="${soporteUrl(`${v?.name || 'un local'}, desde la pantalla de sala`)}">${icon('help')} Ayuda por WhatsApp</a>
   </div>` });
   body.querySelector('#m-push').onclick = () => $('#push').click();
+  const cerrarMas = () => document.querySelector('.modal-bg')?.remove();
+  body.querySelector('#m-pausa').onclick = () => { cerrarMas(); servicio({ orders_paused: !v.orders_paused }).catch((e) => toast(e.message, 'err')); };
+  body.querySelector('#m-cocina').onclick = () => { cerrarMas(); servicio({ kitchen_closed: !v.kitchen_closed }).catch((e) => toast(e.message, 'err')); };
   body.querySelector('#m-sound').onclick = (e) => {
     $('#sound').click();
     e.currentTarget.innerHTML = `${icon(state.sound ? 'sound-on' : 'sound-off')} Sonido: ${state.sound ? 'activado' : 'apagado'}`;
@@ -425,41 +451,133 @@ async function openTable(id) {
   await modal({ title: `Mesa ${t.name}`, body, save: 'Cerrar', cancel: '' });
 }
 
-async function newOrder() {
-  const [menu, tables] = await Promise.all([api('/api/menu/items'), Promise.resolve(state.tables)]);
+/**
+ * Pedido tomado en sala. Pensado para el pulgar y la memoria muscular: buscador, categorías
+ * siempre en el mismo orden y productos que se tocan (un desplegable obliga a leer la lista
+ * entera cada vez). Si el producto tiene opciones (leche, punto de la carne) se eligen ahí
+ * mismo, con nota para cocina, y nunca se bloquea un pedido válido.
+ */
+async function newOrder(mesaId = null) {
+  const [menu, cats] = await Promise.all([api('/api/menu/items'), api('/api/menu/categories')]);
+  const tables = state.tables;
+  const nombre = (x) => x?.es || Object.values(x || {})[0] || '';
+  const deCocina = new Set(cats.filter((c) => c.station === 'cocina').map((c) => c.id));
+  const vendibles = menu.filter((i) => i.active && i.available && !(state.me.venue.kitchen_closed && deCocina.has(i.category_id)));
+  const catsCon = cats.filter((c) => vendibles.some((i) => i.category_id === c.id));
   const lines = [];
-  const body = el('div', { html: `
+  let cat = 'all', q = '';
+
+  const body = el('div', { class: 'np', html: `
+    <style>
+      .np .field { margin-bottom: 10px; }
+      .np-busca { margin-bottom: 8px; }
+      .np .carril { margin-bottom: 10px; }
+      .np-prods { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 38dvh; overflow: auto;
+        overscroll-behavior: contain; padding: 2px; }
+      .np-prod { text-align: left; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+        font: 600 14.5px/1.25 var(--sans); color: var(--ink); cursor: pointer; min-height: 62px; display: flex; flex-direction: column;
+        justify-content: space-between; gap: 4px; touch-action: manipulation; }
+      .np-prod small { font-weight: 500; color: var(--ink-3); font-size: 12.5px; }
+      .np-prod:active { transform: scale(.97); background: var(--g-50); }
+      .np-prod.tiene-ops small::after { content: ' · opciones'; }
+      .np-ops { border: 1px solid var(--brand); border-radius: 16px; padding: 12px 14px; margin: 10px 0; background: var(--g-50); }
+      .np-ops h4 { margin: 0 0 8px; font-size: 15px; }
+      .np-grupo { margin-bottom: 10px; } .np-grupo > div { font-size: 12.5px; color: var(--ink-3); margin-bottom: 5px; font-weight: 600; }
+      .np-grupo .row { gap: 6px; flex-wrap: wrap; }
+      .np-lineas h4 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+      .np-linea { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+      .np-linea .det { font-size: 12.5px; color: var(--ink-3); grid-column: 1; }
+      .np-linea .cant { display: flex; align-items: center; gap: 4px; grid-row: 1 / span 2; grid-column: 2; }
+      .np-linea .cant b { min-width: 20px; text-align: center; }
+      .np-total { display: flex; justify-content: space-between; font-weight: 700; padding-top: 10px; }
+      .np-vacio { color: var(--ink-3); font-size: 13px; padding: 6px 0; }
+    </style>
     <div class="field"><label>Mesa</label><select id="table">
-      ${tables.map((t) => `<option value="${t.id}">Mesa ${esc(t.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>Añadir producto</label><select id="pick">
-      <option value="">— elige —</option>
-      ${menu.filter((i) => i.active && i.available).map((i) => `<option value="${i.id}">${esc(i.name.es || Object.values(i.name)[0])} · ${money(i.price_cents)}</option>`).join('')}
-    </select></div>
-    <div id="lines"></div>` });
-  const draw = () => {
-    body.querySelector('#lines').innerHTML = lines.length
-      ? `<table><tbody>${lines.map((l, i) => `<tr><td>${l.qty} × ${esc(l.name)}</td>
-          <td class="num">${money(l.price * l.qty)}</td><td><button class="btn ghost sm" data-rm="${i}"><svg class="i " aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button></td></tr>`).join('')}
-        <tr><td><strong>Total</strong></td><td class="num"><strong>${money(lines.reduce((n, l) => n + l.price * l.qty, 0))}</strong></td><td></td></tr></tbody></table>`
-      : '<div class="muted" style="font-size:13px">Sin líneas todavía.</div>';
-    body.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); draw(); });
+      ${tables.map((t) => `<option value="${t.id}" ${t.id === mesaId ? 'selected' : ''}>Mesa ${esc(t.name)}</option>`).join('')}</select></div>
+    <input class="np-busca" id="busca" type="search" placeholder="Buscar producto…" autocomplete="off" enterkeyhint="search">
+    <div class="carril" id="cats">
+      <button type="button" class="btn sm primary" data-cat="all">Todo</button>
+      ${catsCon.map((c) => `<button type="button" class="btn sm" data-cat="${c.id}">${esc(nombre(c.name))}</button>`).join('')}
+    </div>
+    <div class="np-prods" id="prods"></div>
+    <div id="ops"></div>
+    <div class="np-lineas"><h4>Pedido</h4><div id="lines"></div></div>` });
+
+  const sinAcentos = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pintarProductos = () => {
+    const qq = sinAcentos(q.trim());
+    const lista = vendibles.filter((i) => (cat === 'all' || i.category_id === Number(cat)) && (!qq || sinAcentos(nombre(i.name)).includes(qq)));
+    body.querySelector('#prods').innerHTML = lista.length
+      ? lista.map((i) => `<button type="button" class="np-prod ${i.option_groups?.length ? 'tiene-ops' : ''}" data-id="${i.id}">
+          <span>${esc(nombre(i.name))}</span><small>${money(i.price_cents)}</small></button>`).join('')
+      : '<div class="np-vacio">Nada con ese nombre.</div>';
+    body.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => elegir(vendibles.find((i) => i.id === Number(b.dataset.id))));
   };
-  body.querySelector('#pick').onchange = (e) => {
-    const item = menu.find((i) => i.id === Number(e.target.value));
-    if (!item) return;
-    const existing = lines.find((l) => l.item_id === item.id);
-    if (existing) existing.qty++;
-    else lines.push({ item_id: item.id, name: item.name.es || Object.values(item.name)[0], price: item.price_cents, qty: 1 });
-    e.target.value = ''; draw();
+
+  const clave = (l) => `${l.item_id}|${l.option_ids.slice().sort().join(',')}|${l.note}`;
+  const anadir = (linea) => {
+    const igual = lines.find((l) => clave(l) === clave(linea));
+    if (igual) igual.qty++; else lines.push(linea);
+    pintarLineas();
+    haptic?.(8);
   };
-  draw();
+
+  const elegir = (item) => {
+    const grupos = (item.option_groups || []).filter((g) => g.options?.some((o) => o.available !== 0));
+    if (!grupos.length) { body.querySelector('#ops').innerHTML = ''; return anadir({ item_id: item.id, name: nombre(item.name), price: item.price_cents, qty: 1, option_ids: [], opts: [], note: '' }); }
+    const sel = new Map(grupos.map((g) => [g.id, new Set()]));
+    const caja = body.querySelector('#ops');
+    caja.innerHTML = `<div class="np-ops"><h4>${esc(nombre(item.name))}</h4>
+      ${grupos.map((g) => `<div class="np-grupo"><div>${esc(g.name)}${g.min_select ? ' · obligatorio' : ''}${g.max_select > 1 ? ` · hasta ${g.max_select}` : ''}</div>
+        <div class="row">${g.options.filter((o) => o.available !== 0).map((o) => `<button type="button" class="btn sm" data-g="${g.id}" data-o="${o.id}">${esc(o.name)}${o.price_delta_cents ? ` +${money(o.price_delta_cents)}` : ''}</button>`).join('')}</div></div>`).join('')}
+      <input id="nota" placeholder="Nota para cocina (opcional)" maxlength="140" style="margin-bottom:10px">
+      <div class="row" style="gap:8px"><button type="button" class="btn" id="ops-no">Quitar</button><button type="button" class="btn primary" id="ops-si" style="flex:1">Añadir</button></div></div>`;
+    caja.querySelectorAll('[data-o]').forEach((b) => b.onclick = () => {
+      const g = grupos.find((x) => x.id === Number(b.dataset.g)); const set = sel.get(g.id); const id = Number(b.dataset.o);
+      if (set.has(id)) set.delete(id);
+      else { if (g.max_select <= 1) set.clear(); else if (set.size >= g.max_select) return toast(`Máximo ${g.max_select} en «${g.name}»`); set.add(id); }
+      caja.querySelectorAll(`[data-g="${g.id}"]`).forEach((x) => x.classList.toggle('primary', set.has(Number(x.dataset.o))));
+    });
+    caja.querySelector('#ops-no').onclick = () => { caja.innerHTML = ''; };
+    caja.querySelector('#ops-si').onclick = () => {
+      const falta = grupos.find((g) => sel.get(g.id).size < (g.min_select || 0));
+      if (falta) return toast(`Elige ${falta.name.toLowerCase()}`, 'err');
+      const opts = grupos.flatMap((g) => g.options.filter((o) => sel.get(g.id).has(o.id)));
+      anadir({ item_id: item.id, name: nombre(item.name), qty: 1, option_ids: opts.map((o) => o.id), opts: opts.map((o) => o.name),
+        price: item.price_cents + opts.reduce((n, o) => n + o.price_delta_cents, 0), note: caja.querySelector('#nota').value.trim() });
+      caja.innerHTML = '';
+    };
+    caja.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+
+  const pintarLineas = () => {
+    const box = body.querySelector('#lines');
+    box.innerHTML = lines.length ? lines.map((l, i) => `<div class="np-linea">
+        <div><strong>${esc(l.name)}</strong> · ${money(l.price * l.qty)}</div>
+        <div class="cant"><button type="button" class="btn sm icon" data-menos="${i}" aria-label="Uno menos">−</button><b>${l.qty}</b>
+          <button type="button" class="btn sm icon" data-mas="${i}" aria-label="Uno más">+</button></div>
+        ${l.opts.length || l.note ? `<div class="det">${esc([...l.opts, l.note && `«${l.note}»`].filter(Boolean).join(' · '))}</div>` : ''}
+      </div>`).join('') + `<div class="np-total"><span>Total</span><span>${money(lines.reduce((n, l) => n + l.price * l.qty, 0))}</span></div>`
+      : '<div class="np-vacio">Toca un producto para añadirlo.</div>';
+    box.querySelectorAll('[data-mas]').forEach((b) => b.onclick = () => { lines[b.dataset.mas].qty++; pintarLineas(); });
+    box.querySelectorAll('[data-menos]').forEach((b) => b.onclick = () => { const l = lines[b.dataset.menos]; if (--l.qty <= 0) lines.splice(b.dataset.menos, 1); pintarLineas(); });
+  };
+
+  body.querySelector('#busca').oninput = (e) => { q = e.target.value; pintarProductos(); };
+  body.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => {
+    cat = b.dataset.cat;
+    body.querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('primary', x === b));
+    pintarProductos();
+  });
+  pintarProductos(); pintarLineas();
+
   const done = await modal({
     title: 'Pedido tomado en sala', body, save: 'Enviar a cocina',
     onSave: async (root) => {
       if (!lines.length) throw new Error('Añade al menos un producto.');
       return api('/api/orders', { method: 'POST', body: {
         table_id: Number(root.querySelector('#table').value),
-        lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })),
+        lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty, option_ids: l.option_ids, note: l.note })),
       } });
     },
   });
@@ -544,6 +662,9 @@ function bindChrome() {
   $('#sound').innerHTML = icon(state.sound ? 'sound-on' : 'sound-off');
   $('#ayuda').href = soporteUrl(`${state.me.venue?.name || 'un local'}, desde la pantalla de sala`);
   $('#new-order').onclick = () => newOrder().catch((e) => toast(e.message, 'err'));
+  $('#pausa').onclick = () => servicio({ orders_paused: !state.me.venue.orders_paused }).catch((e) => toast(e.message, 'err'));
+  $('#cocina').onclick = () => servicio({ kitchen_closed: !state.me.venue.kitchen_closed }).catch((e) => toast(e.message, 'err'));
+  pintarServicio();
 }
 
 boot();

@@ -99,7 +99,10 @@ strong, b { font-weight: 600; }
 .stack > * + * { margin-top: 14px; }
 
 /* --- Iconos ------------------------------------------------------------- */
-.i { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
+/* El trazo se define aquí y no dentro de icons.svg: Safari (iPhone) no aplica los estilos
+   que viven dentro de un SVG externo, y pintaba cada icono como una mancha negra. */
+.i { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em;
+  fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .i-lg { width: 22px; height: 22px; }
 
 /* --- Botones ------------------------------------------------------------ */

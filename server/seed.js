@@ -131,7 +131,9 @@ function seedVenue({ slug, name, city, address, plan, isPilot, color, carta, tab
   });
 
   // Un grupo de opciones de ejemplo en el primer café.
-  const cafe = all('SELECT * FROM items WHERE venue_id = ?', venueId).find((i) => /caf|flat|latte/i.test(i.name));
+  // Solo en un café que lleve leche: el «Leche» obligatorio en un café solo impedía pedirlo.
+  const cafes = all('SELECT * FROM items WHERE venue_id = ?', venueId);
+  const cafe = cafes.find((i) => /con leche|latte|flat white|cortado/i.test(i.name));
   if (cafe) {
     const g = insert('option_groups', { item_id: cafe.id, name: 'Leche', min_select: 1, max_select: 1 });
     insert('options', { group_id: g, name: 'Entera', price_delta_cents: 0, sort: 0 });

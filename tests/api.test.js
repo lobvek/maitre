@@ -960,3 +960,61 @@ describe('la carta en varios idiomas', () => {
     }
   });
 });
+
+describe('servicio en directo: pausar pedidos y cerrar cocina', () => {
+  async function local(nombre) {
+    const { data: alta } = await signup(srv.request, { venue_name: nombre });
+    const barra = await srv.request('/api/menu/categories', { method: 'POST', body: { name: 'Bebidas', station: 'barra' } });
+    const cocina = await srv.request('/api/menu/categories', { method: 'POST', body: { name: 'Platos', station: 'cocina' } });
+    const cana = await srv.request('/api/menu/items', { method: 'POST', body: { name: 'Caña', price: 2.6, category_id: barra.data.id } });
+    const bravas = await srv.request('/api/menu/items', { method: 'POST', body: { name: 'Bravas', price: 6.9, category_id: cocina.data.id } });
+    const tables = await srv.request('/api/tables');
+    return { venue: alta.venue, cana: cana.data, bravas: bravas.data, table: tables.data.tables[0] };
+  }
+  const pedir = (venue, table, item, sid) => srv.request(`/api/public/${venue.slug}/${table.token}/order`, {
+    method: 'POST', cookies: false, body: { lines: [{ item_id: item.id, qty: 1 }], session_id: sid } });
+
+  test('en pausa la carta se ve pero no se puede pedir desde el móvil; el camarero sí', async () => {
+    const { venue, cana, table } = await local('Pausa Test');
+    const r = await srv.request('/api/venue/service', { method: 'POST', body: { orders_paused: true } });
+    assert.equal(r.data.orders_paused, 1);
+    const carta = await srv.request(`/api/public/${venue.slug}/${table.token}`, { cookies: false });
+    assert.equal(carta.data.paused, true);
+    assert.equal(carta.data.can_order, false);
+    assert.ok(carta.data.items.length >= 2);
+    const movil = await pedir(venue, table, cana, 'p1');
+    assert.equal(movil.status, 403);
+    assert.equal(movil.data.error, 'paused');
+    const sala = await srv.request('/api/orders', { method: 'POST', body: { table_id: table.id, lines: [{ item_id: cana.id, qty: 1 }] } });
+    assert.equal(sala.status, 201);
+    await srv.request('/api/venue/service', { method: 'POST', body: { orders_paused: false } });
+    assert.equal((await pedir(venue, table, cana, 'p2')).status, 201);
+  });
+
+  test('con la cocina cerrada solo se ve y se pide lo de barra', async () => {
+    const { venue, cana, bravas, table } = await local('Cocina Test');
+    await srv.request('/api/venue/service', { method: 'POST', body: { kitchen_closed: true } });
+    const carta = await srv.request(`/api/public/${venue.slug}/${table.token}`, { cookies: false });
+    assert.equal(carta.data.kitchen_closed, true);
+    assert.deepEqual(carta.data.items.map((i) => i.name), ['Caña']);
+    const plato = await pedir(venue, table, bravas, 'c1');
+    assert.equal(plato.status, 400);
+    assert.match(plato.data.message, /cocina ya está cerrada/);
+    assert.equal((await pedir(venue, table, cana, 'c2')).status, 201);
+  });
+
+  test('el camarero puede mandar opciones y nota en su pedido', async () => {
+    const { cana, table } = await local('Opciones Sala Test');
+    const g = await srv.request(`/api/menu/items/${cana.id}/groups`, { method: 'POST', body: { name: 'Vaso', min_select: 1, max_select: 1 } });
+    await srv.request(`/api/menu/groups/${g.data.id}/options`, { method: 'POST', body: { name: 'Jarra', price_delta: 1 } });
+    const item = await srv.request(`/api/menu/items/${cana.id}`);
+    const grupo = item.data.option_groups[0];
+    const sin = await srv.request('/api/orders', { method: 'POST', body: { table_id: table.id, lines: [{ item_id: cana.id, qty: 1 }] } });
+    assert.equal(sin.status, 400);
+    const con = await srv.request('/api/orders', { method: 'POST', body: { table_id: table.id,
+      lines: [{ item_id: cana.id, qty: 2, option_ids: [grupo.options[0].id], note: 'bien fría' }] } });
+    assert.equal(con.status, 201);
+    assert.equal(con.data.total_cents, 720);
+    assert.equal(con.data.items[0].note, 'bien fría');
+  });
+});
